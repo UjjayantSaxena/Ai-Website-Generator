@@ -6,11 +6,19 @@ import { auth, provider } from '../firebase'
 import axios from 'axios'
 import { useDispatch } from 'react-redux'
 import { setUserData } from '../redux/userSlice'
+import { createDemoUser, isDemoBackend } from '../lib/demoStore'
 
 const LoginModal = ({ open, onClose }) => {
     const dispatch = useDispatch()
+    const [authError, setAuthError] = React.useState("")
     const handleGoogleAuth = async () => {
+        if (!auth || !provider || isDemoBackend()) {
+            dispatch(setUserData(createDemoUser()))
+            onClose()
+            return
+        }
         try {
+            setAuthError("")
             const result = await signInWithPopup(auth, provider)
             const { data } = await axios.post(`${import.meta.env.VITE_SERVER_URL}/api/auth/google`, {
                 name: result.user.displayName,
@@ -21,6 +29,7 @@ const LoginModal = ({ open, onClose }) => {
             onClose()
         } catch (error) {
             console.log(error)
+            setAuthError(error?.message || "Sign-in failed.")
         }
     }
     return (
@@ -40,7 +49,7 @@ const LoginModal = ({ open, onClose }) => {
                         className='relative w-full max-w-md p-px rounded-3xl bg-linear-to-br from-purple-500/40 via-blue-500/30 to-transparent'
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className='relative rounded-3xl bg-[#0b0b0b] border border-white/10 shadow-[0_30px_120px_rgba(0,0,0,0,0.8)] overflow-hidden'>
+                        <div className='relative rounded-3xl bg-[#0b0b0b] border border-white/10 shadow-[0_30px_120px_rgba(0,0,0,0.8)] overflow-hidden'>
                             <motion.div
                                 animate={{ opacity: [0.25, 0.4, 0.25] }}
                                 transition={{ duration: 6, repeat: Infinity }}
@@ -53,7 +62,7 @@ const LoginModal = ({ open, onClose }) => {
                             />
                             <button onClick={onClose} className='absolute top-5 right-5 z-20 text-zinc-400 hover:text-white transition text-lg'><X /></button>
                             <div className='relative px-8 pt-14 pb-10 text-center'>
-                                <div
+                                <motion.div
                                     initial={{ opacity: 0, y: -20 }}
                                     animate={{ opacity: 1, y: 0 }}
                                     className="inline-flex items-center gap-2 px-4 py-2 mb-8 border border-white/10 rounded-full bg-white/5 backdrop-blur"
@@ -62,7 +71,7 @@ const LoginModal = ({ open, onClose }) => {
                                     <span className="text-sm text-gray-300">
                                         AI Website Builder
                                     </span>
-                                </div>
+                                </motion.div>
                                 <h2 className='text-3xl font-semibold leading-tight mb-3 space-x-2 '>
                                     <span className='text-white'>Welcome to</span>
                                     <span className='bg-linear-to-r from-purple-400 to-blue-400 bg-clip-text text-transparent'>Dora ai</span>
@@ -78,6 +87,10 @@ const LoginModal = ({ open, onClose }) => {
                                     </div>
 
                                 </motion.button>
+
+                                {authError && (
+                                    <p className='mt-3 text-xs text-red-400'>{authError}</p>
+                                )}
 
                                 <div className='flex items-center gap-4 my-10'>
                                     <div className='h-px flex-1 bg-white/10' />

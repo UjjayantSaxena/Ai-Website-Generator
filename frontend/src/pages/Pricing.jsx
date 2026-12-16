@@ -3,8 +3,10 @@ import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
 import axios from 'axios'
-import { useDispatch } from 'react-redux'
+import { useDispatch, useSelector } from 'react-redux'
 import { setUserData } from '../redux/userSlice'
+import LoginModal from '../components/LoginModal'
+import { isDemoBackend } from '../lib/demoStore'
 
 
 const plans = [
@@ -57,13 +59,36 @@ const plans = [
 const Pricing = () => {
     const navigate = useNavigate()
     const dispatch = useDispatch()
+    const { userData } = useSelector(state => state.user)
+    const [loadingPlan, setLoadingPlan] = useState(null)
+    const [paymentError, setPaymentError] = useState("")
+    const [openLogin, setOpenLogin] = useState(false)
 
     const handlePayment = async (plan) => {
+        setPaymentError("")
+        if (!userData) {
+            setOpenLogin(true)
+            return
+        }
         if (plan.id === "free") {
             navigate("/dashboard")
             return
         }
-        try {  
+        if (isDemoBackend() || !import.meta.env.VITE_RAZORPAY_KEY_ID) {
+            dispatch(setUserData({
+                ...userData,
+                credits: (userData.credits || 0) + plan.credits,
+                plan: plan.id,
+            }))
+            navigate("/dashboard")
+            return
+        }
+        if (!window.Razorpay) {
+            setPaymentError("Razorpay checkout failed to load. Please refresh and try again.")
+            return
+        }
+        try {
+            setLoadingPlan(plan.id)
             const amount = plan.id === "enterprise" ? 1499 : 499
             const result = await axios.post(`${import.meta.env.VITE_SERVER_URL}/api/payment/order`, {
                 planId: plan.id,
@@ -81,16 +106,13 @@ const Pricing = () => {
                 order_id: result.data.id,
 
                 handler: async function (response) {
-                    console.log(response)
                     const verify = await axios.post(
                         `${import.meta.env.VITE_SERVER_URL}/api/payment/verify`,
                         response,
                         { withCredentials: true }
                     )
 
-                    console.log(verify.data)
                     dispatch(setUserData(verify.data.user))
-
                 },
                 theme: {
                     color: "#19173d"
@@ -99,8 +121,10 @@ const Pricing = () => {
             const rzp = new window.Razorpay(options)
             rzp.open()
         } catch (error) {
+            setPaymentError(error.response?.data?.message || error.message || "Payment failed to initialize.")
             console.log(error)
-            
+        } finally {
+            setLoadingPlan(null)
         }
     }
     return (
@@ -120,14 +144,15 @@ const Pricing = () => {
             >
                 <h1 className='text-4xl md:text-5xl font-bold mb-4'>Simple, transparent pricing</h1>
                 <p className='text-zinc-400 text-lg'>Buy credit once. Build anytime.</p>
+                {paymentError && <p className='mt-4 text-sm text-red-400'>{paymentError}</p>}
             </motion.div>
 
             <div className='relative z-10 max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-8'>
                 {plans.map((p, i) => (
                     <motion.div
                         key={i}
-                        initial={{ oapcity: 0, y: 40 }}
-                        whileInView={{ oapcity: 1, y: 0 }}
+                        initial={{ opacity: 0, y: 40 }}
+                        animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: i * 0.12 }}
                         whileHover={{ y: -14, scale: 1.03 }}
                         className={`relative rounded-3xl p-8 border backdrop-blur-xl transition-all 
@@ -155,15 +180,17 @@ const Pricing = () => {
                         </ul>
                         <motion.button
                             onClick={() => handlePayment(p)}
+                            disabled={loadingPlan === p.id}
                             whileTap={{ scale: 0.96 }}
                             className={`w-full py-3 rounded-xl font-semibold transition ${p.popular ? "bg-indigo-500 hover:bg-indigo-600" :
                                 "bg-white/10 hover:bg-white/20"} disabled:opacity-60`}
                         >
-                            {p.button}
+                            {loadingPlan === p.id ? "Processing..." : p.button}
                         </motion.button>
                     </motion.div>
                 ))}
             </div>
+            <LoginModal open={openLogin} onClose={() => setOpenLogin(false)} />
         </div>
     )
 }

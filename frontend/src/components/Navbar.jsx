@@ -6,6 +6,7 @@ import { Coins } from "lucide-react"
 import axios from "axios"
 import { setUserData } from "../redux/userSlice"
 import { useNavigate } from "react-router-dom"
+import { isDemoBackend } from "../lib/demoStore"
 
 const Navbar = () => {
 
@@ -19,10 +20,12 @@ const Navbar = () => {
 
   const handleLogout = async () => {
     try {
-      await axios.get(
-        `${import.meta.env.VITE_SERVER_URL}/api/auth/logout`,
-        { withCredentials: true }
-      )
+      if (!isDemoBackend()) {
+        await axios.get(
+          `${import.meta.env.VITE_SERVER_URL}/api/auth/logout`,
+          { withCredentials: true }
+        )
+      }
 
       dispatch(setUserData(null))
       setOpenProfile(false)
@@ -58,12 +61,12 @@ const Navbar = () => {
           <div className="flex items-center gap-5">
 
             {/* Pricing */}
-            {/* <button
+            <button
               onClick={() => navigate("/pricing")}
               className="hidden md:block text-sm text-zinc-400 hover:text-white transition"
             >
               Pricing
-            </button> */}
+            </button>
 
             {/* Credits */}
             {userData && (

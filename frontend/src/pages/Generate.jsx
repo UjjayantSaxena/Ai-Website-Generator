@@ -1,10 +1,11 @@
 import { ArrowLeft } from 'lucide-react'
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { motion } from 'framer-motion'
+import { motion } from 'motion/react'
 import axios from 'axios'
 import { useDispatch, useSelector } from 'react-redux'
 import { setUserData } from '../redux/userSlice'
+import { demoGenerateWebsite, isDemoBackend } from '../lib/demoStore'
 
 const PHASES = [
     "Analyzing your idea...",
@@ -29,23 +30,24 @@ const Generate = () => {
     const handleGenerateWebsite = async () => {
 
         try {
-
+            setError("")
             setLoading(true)
 
-            const res = await axios.post(
-                `${import.meta.env.VITE_SERVER_URL}/api/website/generate`,
-                { prompt },
-                { withCredentials: true }
-            )
+            const data = isDemoBackend()
+                ? demoGenerateWebsite(prompt, userData?.credits)
+                : (await axios.post(
+                    `${import.meta.env.VITE_SERVER_URL}/api/website/generate`,
+                    { prompt },
+                    { withCredentials: true }
+                )).data
 
             setProgress(100)
-            console.log(res)
-            dispatch(setUserData({...userData, credits:res.data.remainingCredits}))
-            navigate(`/editor/${res.data.websiteId}`)
+            dispatch(setUserData({ ...userData, credits: data.remainingCredits }))
+            navigate(`/editor/${data.websiteId}`)
 
         } catch (error) {
 
-            setError(error.response?.data?.message || "Something went wrong")
+            setError(error.response?.data?.message || error.message || "Something went wrong")
 
         } finally {
 

@@ -4,6 +4,7 @@ import { motion } from 'motion/react'
 import {  useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import axios from "axios";
+import { demoDeployWebsite, demoGetAllWebsites, isDemoBackend } from "../lib/demoStore";
 
 function Dashboard() {
   const navigate = useNavigate()
@@ -15,10 +16,13 @@ function Dashboard() {
 
   const handleDeploy = async (id) => {
     try {
-         const result = await axios.get(`${import.meta.env.VITE_SERVER_URL}/api/website/deploy/${id}`,{withCredentials:true})
-         window.open(`${result.data.url}`,"_blank")
-         setWebsites((prev)=>prev.map((w)=>w._id === id ? {...w, deployed:true, deployUrl:result.data.url}:w))
+         const data = isDemoBackend()
+           ? demoDeployWebsite(id)
+           : (await axios.get(`${import.meta.env.VITE_SERVER_URL}/api/website/deploy/${id}`,{withCredentials:true})).data
+         window.open(`${data.url}`,"_blank")
+         setWebsites((prev)=>prev.map((w)=>w._id === id ? {...w, deployed:true, deployUrl:data.url}:w))
     } catch (error) {
+         setError(error.response?.data?.message || error.message || "Deploy failed")
          console.log(error)
     }
   }
@@ -27,10 +31,14 @@ function Dashboard() {
     const handleGetAllWebsite = async () => {
       try {
         setLoading(true)
-        const result = await axios.get(`${import.meta.env.VITE_SERVER_URL}/api/website/getall`, { withCredentials: true })
-        setWebsites(result.data)
+        if (isDemoBackend()) {
+          setWebsites(demoGetAllWebsites())
+        } else {
+          const result = await axios.get(`${import.meta.env.VITE_SERVER_URL}/api/website/getall`, { withCredentials: true })
+          setWebsites(result.data)
+        }
       } catch (error) {
-        setError(error.response.data.message)
+        setError(error.response?.data?.message || error.message || "Failed to load websites")
         console.log(error)
       } finally {
         setLoading(false)
@@ -40,6 +48,7 @@ function Dashboard() {
   }, [])
 
   const handleCopy = async(site)=>{
+      if (!navigator.clipboard) return
       await navigator.clipboard.writeText(site.deployUrl)
       setCopiedId(site._id)
       setTimeout(()=>setCopiedId(null), 2000)
@@ -71,7 +80,7 @@ function Dashboard() {
           className="mb-10"
         >
           <p className="text-sm text-zinc-400 mb-1">Welcome Back</p>
-          <h1 className="text-3xl font-bold">{userData.name}</h1>
+          <h1 className="text-3xl font-bold">{userData?.name}</h1>
         </motion.div>
 
         {loading && <div className="mt-24 text-center text-zinc-400">Loading your websites...</div>}
@@ -101,7 +110,7 @@ function Dashboard() {
                     {new Date(w.updatedAt).toLocaleDateString()}
                   </p>
                   {!w.deployed ? (
-                    <button onClick={()=>handleDeploy(w._id)} className="mt-auto flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-linear-to-r from-indigo-500 to-purple-500 hover:scale-105 transition">
+                    <button onClick={(e)=>{e.stopPropagation(); handleDeploy(w._id)}} className="mt-auto flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-linear-to-r from-indigo-500 to-purple-500 hover:scale-105 transition">
                       <Rocket size={18} />
                       Deploy
                     </button>

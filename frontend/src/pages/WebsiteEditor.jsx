@@ -4,6 +4,17 @@ import { AnimatePresence, motion } from 'motion/react'
 import React, { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import Editor from '@monaco-editor/react';
+import { useDispatch, useSelector } from 'react-redux'
+import { setUserData } from '../redux/userSlice'
+import { demoDeployWebsite, demoGetWebsiteById, demoUpdateWebsite, isDemoBackend } from '../lib/demoStore'
+
+const THINKING_STEPS = [
+    "Understanding your request...",
+    "Planning layout changes...",
+    "Improving responsiveness...",
+    "Applying animations...",
+    "Finalizing Update..."
+]
 
 const WebsiteEditor = () => {
     const [website, setWebsite] = useState(null)
@@ -12,45 +23,55 @@ const WebsiteEditor = () => {
     const [messages, setMessages] = useState([])
     const [prompt, setPrompt] = useState("")
     const { id } = useParams()
+    const dispatch = useDispatch()
+    const { userData } = useSelector((state) => state.user)
     const iframeRef = useRef(null)
     const [updateLoading, setUpdateLoading] = useState(false)
     const [thinkingIndex, setThinkingIndex] = useState(0)
     const [showCode, setShowCode] = useState(false)
     const [showFullPreview, setShowFullPreview] = useState(false)
     const [showChat, setShowChat] = useState(false)
-    const thinkingSteps = [
-        "Understanding your request...",
-        "Planning layout changes...",
-        "Improving responsiveness...",
-        "Applying animations...",
-        "Finalizing Update..."
-    ]
 
-    const handleDeploy = async (id) => {
-    try {
-         const result = await axios.get(`${import.meta.env.VITE_SERVER_URL}/api/website/deploy/${website._id}`,{withCredentials:true})
-         window.open(`${result.data.url}`,"_blank")
-         
-    } catch (error) {
-         console.log(error)
+    const handleDeploy = async () => {
+        try {
+            const data = isDemoBackend()
+                ? demoDeployWebsite(website._id)
+                : (await axios.get(`${import.meta.env.VITE_SERVER_URL}/api/website/deploy/${website._id}`, { withCredentials: true })).data
+            window.open(`${data.url}`, "_blank")
+            setWebsite((prev) => ({ ...prev, deployed: true, deployUrl: data.url }))
+        } catch (error) {
+            console.log(error)
+        }
     }
-  }
 
     useEffect(() => {
+        if (!updateLoading) {
+            setThinkingIndex(0)
+            return
+        }
         const intervalId = setInterval(() => {
-            setThinkingIndex((i) => (i + 1) % thinkingSteps.length)
+            setThinkingIndex((i) => (i + 1) % THINKING_STEPS.length)
         }, 1200)
         return () => clearInterval(intervalId)
     }, [updateLoading])
 
     const handleUpdate = async () => {
-        setMessages((m) => [...m, { role: "user", content: prompt }])
+        const trimmed = prompt.trim()
+        if (!trimmed || updateLoading) return
+        setMessages((m) => [...m, { role: "user", content: trimmed }])
+        setPrompt("")
         setUpdateLoading(true)
         try {
-            const result = await axios.post(`${import.meta.env.VITE_SERVER_URL}/api/website/update/${id}`, { prompt }, { withCredentials: true })
-            setMessages((m) => [...m, { role: "ai", content: result.data.message }])
-            setCode(result.data.code)
+            const data = isDemoBackend()
+                ? demoUpdateWebsite(id, trimmed, userData?.credits)
+                : (await axios.post(`${import.meta.env.VITE_SERVER_URL}/api/website/update/${id}`, { prompt: trimmed }, { withCredentials: true })).data
+            setMessages((m) => [...m, { role: "ai", content: data.message }])
+            setCode(data.code)
+            if (typeof data.remainingCredits === "number" && userData) {
+                dispatch(setUserData({ ...userData, credits: data.remainingCredits }))
+            }
         } catch (error) {
+            setMessages((m) => [...m, { role: "ai", content: error.response?.data?.message || error.message || "Failed to update website." }])
             console.log(error)
         } finally {
             setUpdateLoading(false)
@@ -60,12 +81,14 @@ const WebsiteEditor = () => {
     useEffect(() => {
         const handleGetWebsite = async () => {
             try {
-                const result = await axios.get(`${import.meta.env.VITE_SERVER_URL}/api/website/getbyid/${id}`, { withCredentials: true })
-                setWebsite(result.data)
-                setCode(result.data.latestCode)
-                setMessages(result.data.conversation)
+                const data = isDemoBackend()
+                    ? demoGetWebsiteById(id)
+                    : (await axios.get(`${import.meta.env.VITE_SERVER_URL}/api/website/getbyid/${id}`, { withCredentials: true })).data
+                setWebsite(data)
+                setCode(data.latestCode)
+                setMessages(data.conversation || [])
             } catch (error) {
-                setError(error.response.data.message)
+                setError(error.response?.data?.message || error.message || "Failed to load website")
                 console.log(error)
             }
         }
@@ -106,7 +129,7 @@ const WebsiteEditor = () => {
                             </div>
                         })}
                         {updateLoading && <div className='max-w-[85%] mr-auto'>
-                            <div className='px-4 py-2.5 rounded-2xl text-xs bg-white/5 border border-white/10 text-zinc-400 italic'>{thinkingSteps[thinkingIndex]}</div>
+                            <div className='px-4 py-2.5 rounded-2xl text-xs bg-white/5 border border-white/10 text-zinc-400 italic'>{THINKING_STEPS[thinkingIndex]}</div>
                         </div>}
                     </div>
 
@@ -117,7 +140,7 @@ const WebsiteEditor = () => {
                                 onChange={(e) => setPrompt(e.target.value)}
                                 rows={1}
                                 placeholder='Describe changes...'
-                                className='flex-1 resize-none rounded-2xl px-4 py-3 bg-white/5 border border-white/10 text-outline-none' />
+                                className='flex-1 resize-none rounded-2xl px-4 py-3 bg-white/5 border border-white/10 outline-none' />
                             <button disabled={updateLoading} onClick={handleUpdate} className='px-4 py-3 rounded-2xl bg-white text-black'><Send size={18} /></button>
                         </div>
                     </div>
@@ -164,7 +187,7 @@ const WebsiteEditor = () => {
                                     </div>
                                 })}
                                 {updateLoading && <div className='max-w-[85%] mr-auto'>
-                                    <div className='px-4 py-2.5 rounded-2xl text-xs bg-white/5 border border-white/10 text-zinc-400 italic'>{thinkingSteps[thinkingIndex]}</div>
+                                    <div className='px-4 py-2.5 rounded-2xl text-xs bg-white/5 border border-white/10 text-zinc-400 italic'>{THINKING_STEPS[thinkingIndex]}</div>
                                 </div>}
                             </div>
 
@@ -175,7 +198,7 @@ const WebsiteEditor = () => {
                                         onChange={(e) => setPrompt(e.target.value)}
                                         rows={1}
                                         placeholder='Describe changes...'
-                                        className='flex-1 resize-none rounded-2xl px-4 py-3 bg-white/5 border border-white/10 text-outline-none' />
+                                        className='flex-1 resize-none rounded-2xl px-4 py-3 bg-white/5 border border-white/10 outline-none' />
                                     <button disabled={updateLoading} onClick={handleUpdate} className='px-4 py-3 rounded-2xl bg-white text-black'><Send size={18} /></button>
                                 </div>
                             </div>

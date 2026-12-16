@@ -8,23 +8,29 @@ import cookieParser from 'cookie-parser'
 import cors from 'cors'
 
 const app = express()
-const PORT = process.env.PORT || 3000
+const PORT = process.env.PORT || 8000
+
+const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:5173')
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/$/, ''))
+    .filter(Boolean)
 
 //middleware
 app.use(express.json())
 app.use(cookieParser())
 app.use(cors({
-    origin:'https://doraai-1.onrender.com',
-    credentials:true
+    origin: allowedOrigins,
+    credentials: true
 }))
 
-
+app.get('/', (_req, res) => res.status(200).json({ status: 'ok' }))
 app.use('/api/auth', authRoute)
 app.use('/api/website', websiteRoute)
 app.use('/api/payment', paymentRoute)
 
 
-app.listen(PORT, ()=>{
-    connectDB()
-    console.log(`Server is listening at port : ${PORT}` )
+connectDB().then(() => {
+    app.listen(PORT, () => {
+        console.log(`Server is listening at port : ${PORT}`)
+    })
 })

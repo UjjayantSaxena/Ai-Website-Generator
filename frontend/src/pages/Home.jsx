@@ -1,12 +1,25 @@
-import { ArrowRight, Sparkles, Zap, LayoutTemplate, Download } from "lucide-react"
-import { motion } from "framer-motion"
+import { ArrowRight, Sparkles, Zap, LayoutTemplate, Download, X } from "lucide-react"
+import { motion, AnimatePresence } from "motion/react"
+import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import Navbar from "../components/Navbar"
+import LoginModal from "../components/LoginModal"
 import { useSelector } from "react-redux"
 
-const Home = () => {    
+const Home = () => {
     const navigate = useNavigate()
-     const { userData } = useSelector(state => state.user)
+    const { userData } = useSelector(state => state.user)
+    const [openLogin, setOpenLogin] = useState(false)
+    const [openDemo, setOpenDemo] = useState(false)
+
+    const handleStartBuilding = () => {
+      if (userData) {
+        navigate('/generate')
+      } else {
+        setOpenLogin(true)
+      }
+    }
+
   return (
     <>
     <Navbar/>
@@ -74,12 +87,12 @@ const Home = () => {
           transition={{ delay: 0.3 }}
           className="flex flex-col sm:flex-row justify-center gap-4 mt-10"
         >
-          <button onClick={()=>navigate('/generate')} className="flex items-center justify-center gap-2 px-6 py-3 bg-indigo-500 hover:bg-indigo-600 rounded-xl font-semibold transition">
+          <button onClick={handleStartBuilding} className="flex items-center justify-center gap-2 px-6 py-3 bg-indigo-500 hover:bg-indigo-600 rounded-xl font-semibold transition cursor-pointer">
             Start Building
             <ArrowRight size={18} />
           </button>
 
-          <button className="px-6 py-3 border border-white/20 hover:bg-white/10 rounded-xl transition">
+          <button onClick={() => setOpenDemo(true)} className="px-6 py-3 border border-white/20 hover:bg-white/10 rounded-xl transition cursor-pointer">
             Watch Demo
           </button>
         </motion.div>
@@ -121,6 +134,48 @@ const Home = () => {
 
       </div>
     </section>
+
+    <LoginModal open={openLogin} onClose={() => setOpenLogin(false)} />
+
+    <AnimatePresence>
+      {openDemo && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={() => setOpenDemo(false)}
+          className="fixed inset-0 z-100 flex items-center justify-center bg-black/80 backdrop-blur-xl px-4"
+        >
+          <motion.div
+            initial={{ scale: 0.92, opacity: 0, y: 20 }}
+            animate={{ scale: 1, opacity: 1, y: 0 }}
+            exit={{ scale: 0.92, opacity: 0, y: 20 }}
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-lg rounded-3xl bg-[#0b0b0b] border border-white/10 p-8 text-left text-white"
+          >
+            <button onClick={() => setOpenDemo(false)} className="absolute top-5 right-5 text-zinc-400 hover:text-white transition">
+              <X size={20} />
+            </button>
+            <h3 className="text-2xl font-bold mb-3">How Dora AI Works</h3>
+            <ol className="space-y-3 text-sm text-zinc-300 list-decimal list-inside">
+              <li>Sign in with Google and receive 100 free starter credits.</li>
+              <li>Describe your website idea in plain English on the Generate page.</li>
+              <li>Preview live, iterate via AI chat, or inspect/edit the generated HTML code.</li>
+              <li>Publish a shareable live link with one click from the editor or dashboard.</li>
+            </ol>
+            <button
+              onClick={() => {
+                setOpenDemo(false)
+                handleStartBuilding()
+              }}
+              className="mt-6 w-full py-3 rounded-xl bg-indigo-500 hover:bg-indigo-600 font-semibold transition"
+            >
+              Try It Now
+            </button>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
     </>
   )
 }

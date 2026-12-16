@@ -1,6 +1,7 @@
 import axios from 'axios'
 import React, { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { demoGetWebsiteBySlug, isDemoBackend } from '../lib/demoStore'
 
 const LiveSite = () => {
     const [html, setHtml] = useState("")
@@ -9,15 +10,18 @@ const LiveSite = () => {
     useEffect(()=>{
           const handleGetWebsite = async()=>{
             try {
-                const res = await axios.get(`${import.meta.env.VITE_SERVER_URL}/api/website/getbyslug/${id}`,{withCredentials:true})        
-                setHtml(res.data.latestCode)          
+                setError("")
+                const data = isDemoBackend()
+                  ? demoGetWebsiteBySlug(id)
+                  : (await axios.get(`${import.meta.env.VITE_SERVER_URL}/api/website/getbyslug/${id}`,{withCredentials:true})).data
+                setHtml(data.latestCode)          
             } catch (error) {
                 console.log(error)
-                setError(error.response.data.message)
+                setError(error.response?.data?.message || error.message || "Failed to load website")
             }
           }
           handleGetWebsite()
-    },[])
+    },[id])
 
     if (error) {
   return (

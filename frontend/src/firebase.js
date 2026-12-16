@@ -14,9 +14,15 @@ const firebaseConfig = {
   appId: "1:774438834279:web:f2b85ea5cdc71dc4b284c2"
 };
 
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app)
-const provider = new GoogleAuthProvider()
+// Initialize Firebase only when an API key is configured so the UI still renders without .env
+const firebaseApiKey = import.meta.env.VITE_FIREBASE_API_KEY;
+let auth = null;
+let provider = null;
 
-export {auth, provider}
+if (firebaseApiKey && firebaseApiKey !== "Use Your key in .env") {
+  const app = initializeApp(firebaseConfig);
+  auth = getAuth(app);
+  provider = new GoogleAuthProvider();
+}
+
+export { auth, provider };
